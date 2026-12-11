@@ -1,0 +1,25 @@
+
+/* ---------- Payment choice in the delivery dialog ---------- */
+.pay-options {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  margin: 18px 0 0; padding: 0; border: none; min-width: 0;
+}
+.pay-options legend {
+  grid-column: 1 / -1; padding: 0; margin-bottom: 8px;
+  font-size: 14px; font-weight: 700; color: #0f172a;
+}
+.pay-option {
+  position: relative; display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; border: 1.5px solid #d5dde9; border-radius: 12px;
+  background: #fff; color: #334155; font-weight: 600; cursor: pointer;
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.pay-option input { position: absolute; opacity: 0; width: 0; height: 0; }
+.pay-option:hover { border-color: var(--d-brand); }
+.pay-option:focus-within { outline: 2px solid var(--d-brand); outline-offset: 2px; }
+.pay-option.selected {
+  border-color: var(--d-brand); background: #f0f9ff; color: var(--d-brand);
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, .12);
+}
+.pay-hint { margin-top: 8px; font-size: 13px; color: #64748b; }
+.paid-row strong { color: #15803d; }

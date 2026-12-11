@@ -1,0 +1,47 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import Dashboard from "./pages/Dashboard.jsx";
+import Landing from "./pages/Landing.jsx";
+import Login from "./pages/Login.jsx";
+import ForgotPassword from "./pages/ForgotPassword.jsx";
+import Home from "./pages/dashboard/Home.jsx";
+import Services from "./pages/dashboard/Services.jsx";
+import Items from "./pages/dashboard/Items.jsx";
+import Prices from "./pages/dashboard/Prices.jsx";
+import NewOrder from "./pages/dashboard/NewOrder.jsx";
+import Profile from "./pages/dashboard/Profile.jsx";
+import { isLoggedIn } from "./auth.js";
+import Orders from "./pages/dashboard/Orders.jsx";
+
+// Blocks the page if there is no token
+function ProtectedRoute({ children }) {
+  return isLoggedIn() ? children : <Navigate to="/login" replace />;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <Dashboard />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<Home />} />
+        <Route path="services" element={<Services />} />
+        <Route path="items" element={<Items />} />
+        <Route path="prices" element={<Prices />} />
+        <Route path="new-order" element={<NewOrder />} />
+        <Route path="orders" element={<Orders />} />
+        <Route path="profile" element={<Profile />} />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
