@@ -5,6 +5,7 @@ import {
 import api from "../../api.js";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import Notice from "../../components/Notice.jsx";
+import UpiQr from "../../components/UpiQr.jsx";
 import { errorMessage, money } from "../../utils.js";
 import "./Orders.css";
 
@@ -25,6 +26,9 @@ const paymentLabel = (mode) => {
 
 const formatDate = (value) =>
   new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+
+// 2026-12-13 -> 13-12-2026
+const formatExpected = (iso) => iso.split("-").reverse().join("-");
 
 // Page buttons: first, last and the pages around the current one, with "..." in the gaps
 function pageList(current, total) {
@@ -51,7 +55,7 @@ export default function Orders() {
   const [busy, setBusy] = useState(false);
 
   const [toDelete, setToDelete] = useState(null); // order waiting for delete confirmation
-const [reloadKey, setReloadKey] = useState(0);  // change it to load the list again
+  const [reloadKey, setReloadKey] = useState(0);  // change it to load the list again
 
   const [search, setSearch] = useState(""); // what the user is typing
   const [query, setQuery] = useState("");   // the search that is sent to the server
@@ -92,7 +96,7 @@ const [reloadKey, setReloadKey] = useState(0);  // change it to load the list ag
       });
 
     return () => { cancelled = true; };
-}, [page, size, query, reloadKey]);
+  }, [page, size, query, reloadKey]);
 
   const goTo = (n) => {
     setPage(n);
@@ -146,21 +150,21 @@ const [reloadKey, setReloadKey] = useState(0);  // change it to load the list ag
     }
   };
 
-const deleteOrder = async () => {
-  const target = toDelete;
-  setBusy(true);
-  setNotice(null);
-  try {
-    await api.delete(`/api/admin/orders/${target.id}`);
-    setNotice({ type: "success", text: `Order ${target.orderNo} deleted` });
-    setReloadKey((k) => k + 1);
-  } catch (err) {
-    setNotice({ type: "error", text: errorMessage(err) });
-  } finally {
-    setToDelete(null);
-    setBusy(false);
-  }
-};
+  const deleteOrder = async () => {
+    const target = toDelete;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await api.delete(`/api/admin/orders/${target.id}`);
+      setNotice({ type: "success", text: `Order ${target.orderNo} deleted` });
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      setNotice({ type: "error", text: errorMessage(err) });
+    } finally {
+      setToDelete(null);
+      setBusy(false);
+    }
+  };
 
   const from = totalElements === 0 ? 0 : page * size + 1;
   const to = Math.min((page + 1) * size, totalElements);
@@ -250,6 +254,12 @@ const deleteOrder = async () => {
                 <td data-label="Date" style={{ whiteSpace: "nowrap" }}>
                   <span className="item-meta">Received</span>
                   {formatDate(o.createdAt)}
+                  {o.expectedDate && (
+                    <>
+                      <span className="item-meta" style={{ marginTop: 8 }}>Expected</span>
+                      {formatExpected(o.expectedDate)}
+                    </>
+                  )}
                   {isDelivered(o) && o.deliveredAt && (
                     <>
                       <span className="item-meta" style={{ marginTop: 8 }}>Delivered</span>
@@ -275,11 +285,10 @@ const deleteOrder = async () => {
                       <Check size={14} /> {isDelivered(o) ? "Delivery bill" : "Delivered"}
                     </button>
 
-<button type="button" className="btn btn-danger btn-sm"
-        onClick={() => setToDelete(o)}>
-  <Trash2 size={14} /> Delete
-</button>
-
+                    <button type="button" className="btn btn-danger btn-sm"
+                            onClick={() => setToDelete(o)}>
+                      <Trash2 size={14} /> Delete
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -381,7 +390,8 @@ const deleteOrder = async () => {
                 )}
 
                 <h2 style={{ marginTop: 18 }}>WhatsApp message</h2>
-                <pre className="wa-preview">{selected.deliveryMessage}</pre>
+                {/* The ``` marks only make the table fixed-width inside WhatsApp, so hide them here */}
+                <pre className="wa-preview">{selected.deliveryMessage.replaceAll("```", "")}</pre>
                 <div className="actions">
                   <a className="btn btn-whatsapp" href={selected.deliveryUrl} target="_blank" rel="noreferrer">
                     <MessageCircle size={18} /> Send on WhatsApp
@@ -409,14 +419,21 @@ const deleteOrder = async () => {
                 </fieldset>
                 {!payMode && <p className="pay-hint">Select Cash or UPI to continue.</p>}
 
+                {payMode === "UPI" && (
+                  <UpiQr upiUrl={selected.upiUrl} amount={selected.totalAmount} />
+                )}
+
                 <div className="actions" style={{ marginTop: 18 }}>
                   <button type="button" className="btn btn-primary"
                           disabled={busy || !payMode} onClick={markDelivered}>
-                    {busy ? "Saving..." : "Mark as delivered"}
+                    {busy
+                      ? "Saving..."
+                      : payMode === "UPI"
+                        ? "Payment received - mark delivered"
+                        : "Mark as delivered"}
                   </button>
                   <button type="button" className="btn btn-ghost" onClick={closeDialog}>Cancel</button>
                 </div>
-
               </>
             )}
           </div>

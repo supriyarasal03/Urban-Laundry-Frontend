@@ -1,0 +1,12 @@
+/* Date input in the New Order form: same look as the other inputs */
+.field input[type="date"] {
+  width: 100%; min-width: 0; height: 44px; padding: 0 14px;
+  border: 1px solid #d5dde9; border-radius: 12px;
+  font: inherit; font-size: 14.5px; color: var(--d-ink);
+  background-color: #fff; outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.field input[type="date"]:focus {
+  border-color: var(--d-brand); box-shadow: 0 0 0 4px rgba(2, 132, 199, .14);
+}
+.field .field-hint { margin-top: 6px; font-size: 12.5px; color: #64748b; }

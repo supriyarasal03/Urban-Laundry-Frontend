@@ -22,13 +22,13 @@ import { isLoggedIn } from "../auth.js";
 const BRAND = "Urban Laundry";
 
 // EDIT: your real shop details
-const CITY = "Your City";
+const CITY = "Moshi";
 
 const CONTACT = {
-  phone: "+91 8010103174",
-  whatsapp: "918010103174", // country code + number, digits only
+  phone: "+91 9309325140",
+  whatsapp: "919309325140", // country code + number, digits only
   email: "", // add a real business email to show it on the page; empty hides it
-  address: "Your shop address, City",
+  address: "DMK Stella Commercial Shop No. F1-01, Moshi Pune.",
   hours: "Mon - Sat, 8:00 AM - 8:00 PM",
 };
 

@@ -3,15 +3,32 @@ import { MessageCircle, Plus, Trash2 } from "lucide-react";
 import api from "../../api.js";
 import Notice from "../../components/Notice.jsx";
 import { errorMessage, money } from "../../utils.js";
+import "./NewOrder.css";
 
 let nextKey = 1;
 const newLine = () => ({ key: nextKey++, itemId: "", serviceId: "", quantity: "", price: "" });
 const EMPTY_CUSTOMER = { customerName: "", mobile: "", address: "" };
 
+// Date as yyyy-mm-dd in the local time zone, n days from today
+const daysFromToday = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${month}-${day}`;
+};
+
+// 2026-12-13 -> 13-12-2026
+const showDate = (iso) => (iso ? iso.split("-").reverse().join("-") : "");
+
+// Normal time to get the clothes ready: today + 2 days (staff can change it)
+const DEFAULT_DAYS = 2;
+
 export default function NewOrder() {
   const [items, setItems] = useState([]);
   const [services, setServices] = useState([]);
   const [customer, setCustomer] = useState(EMPTY_CUSTOMER);
+  const [expectedDate, setExpectedDate] = useState(daysFromToday(DEFAULT_DAYS));
   const [lines, setLines] = useState([newLine()]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -140,6 +157,9 @@ export default function NewOrder() {
     if (!/^[6-9]\d{9}$/.test(customer.mobile)) return "Enter a valid 10-digit mobile number";
     if (!customer.address.trim()) return "Enter the complete address";
 
+    if (!expectedDate) return "Select the expected delivery date";
+    if (expectedDate < daysFromToday(0)) return "Expected date cannot be in the past";
+
     const seen = new Set();
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
@@ -180,6 +200,7 @@ export default function NewOrder() {
         customerName: customer.customerName.trim(),
         mobile: customer.mobile,
         address: customer.address.trim(),
+        expectedDate,
         lines: lines.map((l) => ({
           itemId: Number(l.itemId),
           serviceId: Number(l.serviceId),
@@ -190,6 +211,7 @@ export default function NewOrder() {
       const { data } = await api.post("/api/admin/orders", payload);
       setCreated(data);
       setCustomer(EMPTY_CUSTOMER);
+      setExpectedDate(daysFromToday(DEFAULT_DAYS));
       setLines([newLine()]);
     } catch (err) {
       setNotice({ type: "error", text: errorMessage(err) });
@@ -211,10 +233,14 @@ export default function NewOrder() {
           <h2>
             Order {created.orderNo} for {created.customerName}
           </h2>
-          <p className="muted">Total: ₹{money(created.totalAmount)}</p>
+          <p className="muted">
+            Total: ₹{money(created.totalAmount)}
+            {created.expectedDate && ` · Expected delivery: ${showDate(created.expectedDate)}`}
+          </p>
 
           <h2 style={{ marginTop: 18 }}>WhatsApp message</h2>
-          <pre className="wa-preview">{created.whatsappMessage}</pre>
+          {/* The ``` marks only make the table fixed-width inside WhatsApp, so hide them here */}
+          <pre className="wa-preview">{created.whatsappMessage.replaceAll("```", "")}</pre>
 
           <div className="actions">
             <a className="btn btn-whatsapp" href={created.whatsappUrl} target="_blank" rel="noreferrer">
@@ -263,6 +289,14 @@ export default function NewOrder() {
                        placeholder="10 digit number"
                        onChange={(e) => setMobile(e.target.value)} />
               </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="c-expected">Expected delivery date</label>
+              <input id="c-expected" type="date" value={expectedDate}
+                     min={daysFromToday(0)}
+                     onChange={(e) => setExpectedDate(e.target.value)} required />
+              <span className="field-hint">This date is sent to the customer on WhatsApp.</span>
             </div>
 
             <div className="field full">

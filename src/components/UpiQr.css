@@ -1,0 +1,22 @@
+.upi-box {
+  margin-top: 14px; padding: 18px 14px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  border: 1px dashed #bcd7ee; border-radius: 16px; background: #f6fbff;
+  text-align: center;
+}
+
+.upi-qr {
+  padding: 14px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+  line-height: 0;
+}
+.upi-qr svg { width: 200px; height: auto; max-width: 100%; }
+
+.upi-amount { font-size: 20px; font-weight: 800; color: var(--d-ink); }
+.upi-sub { font-size: 13px; color: #64748b; }
+.upi-id { font-size: 13px; font-weight: 600; color: #334155; word-break: break-all; }
+.upi-confirm { font-size: 12.5px; color: #92400e; }
+
+.upi-missing {
+  border-color: #fde68a; background: #fffbeb; color: #92400e;
+  font-size: 13.5px; line-height: 1.5;
+}
