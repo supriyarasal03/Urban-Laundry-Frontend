@@ -10,11 +10,15 @@ const buildDraft = (item, services) => {
   const draft = {};
   services.forEach((s) => {
     const p = item.prices.find((x) => x.serviceId === s.id);
+
     draft[s.id] = {
       enabled: !!p,
       price: p && p.price != null ? String(p.price) : "",
-      starting: p ? p.startingPrice : false,
     };
+
+
+
+
   });
   return draft;
 };
@@ -67,7 +71,10 @@ export default function Prices() {
     item.prices
       .filter((p) => !activeIds.has(p.serviceId))
       .forEach((p) =>
+
         prices.push({ serviceId: p.serviceId, price: p.price, startingPrice: p.startingPrice })
+
+
       );
 
     for (const s of activeServices) {
@@ -80,14 +87,19 @@ export default function Prices() {
           setNotice({ type: "error", text: `Enter a price for "${s.name}" on "${label}", or untick it.` });
           return;
         }
+
         prices.push({ serviceId: s.id, price: null, startingPrice: false });
+
+
       } else {
         const value = Number(text);
         if (!(value > 0)) {
           setNotice({ type: "error", text: `Price for "${s.name}" on "${label}" must be greater than 0.` });
           return;
         }
-        prices.push({ serviceId: s.id, price: value, startingPrice: cell.starting });
+
+               prices.push({ serviceId: s.id, price: value, startingPrice: false });
+
       }
     }
 
@@ -216,7 +228,8 @@ export default function Prices() {
         {activeServices.map((s) => {
           const cell = draft[s.id];
           return (
-            <td key={s.id}>
+            // CHANGED: data-label shows the service name above the box on phones
+            <td key={s.id} data-label={s.name}>
               <div className={`pcell ${cell.enabled ? "" : "off"}`}>
                 <input
                   type="checkbox"
@@ -231,21 +244,17 @@ export default function Prices() {
                   placeholder={item.priceEditable ? "at order" : "price"}
                   onChange={(e) => updateCell(item.id, s.id, { price: e.target.value })}
                 />
-                <label className="pfrom">
-                  <input
-                    type="checkbox"
-                    disabled={!cell.enabled || cell.price.trim() === ""}
-                    checked={cell.starting}
-                    onChange={(e) => updateCell(item.id, s.id, { starting: e.target.checked })}
-                  />
-                  from
-                </label>
+
+                
+
+
               </div>
             </td>
           );
         })}
 
-        <td style={{ whiteSpace: "nowrap" }}>
+        {/* CHANGED: price-action class, so the Save button fills the card on phones */}
+        <td className="price-action" style={{ whiteSpace: "nowrap" }}>
           {dirty && <span className="dirty-dot">● unsaved</span>}
           <button className="btn btn-primary btn-sm"
                   disabled={!dirty || savingId === item.id}
@@ -274,8 +283,9 @@ export default function Prices() {
         Show inactive items
       </label>
 
-      <div className="panel table-wrap">
-        <table className="table price-table">
+      {/* CHANGED: cards-panel and price-cards turn the table into cards on phones */}
+      <div className="panel table-wrap cards-panel">
+        <table className="table price-table price-cards">
           <thead>
             <tr>
               <th>Item</th>

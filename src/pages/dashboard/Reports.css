@@ -1,0 +1,37 @@
+.report-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
+.report-filter label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: #475569; }
+.report-filter input {
+  height: 44px; min-width: 170px; padding: 0 12px; font: inherit; font-size: 14.5px; color: var(--d-ink);
+  border: 1px solid #d5dde9; border-radius: 12px; background: #fff;
+}
+.report-filter input:focus { outline: 2px solid var(--d-brand); outline-offset: 1px; }
+.report-presets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 44px; }
+.report-problem { width: 100%; font-size: 14px; color: #b91c1c; }
+
+.report-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.report-cards.is-loading { opacity: .55; }
+.report-card {
+  display: grid; gap: 6px; padding: 20px; background: #fff;
+  border: 1px solid var(--d-line); border-radius: var(--d-radius); box-shadow: var(--d-shadow);
+}
+.report-card span { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--d-muted); }
+.report-card strong { font-size: 28px; font-weight: 800; line-height: 1.2; color: var(--d-ink); overflow-wrap: anywhere; }
+.report-card small { font-size: 12.5px; color: var(--d-muted); }
+.report-card.late strong { color: #b91c1c; }
+
+.report-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.report-tabs button {
+  min-height: 40px; padding: 0 18px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+  border: 1px solid #d5dde9; border-radius: 10px; background: #fff; color: #334155;
+}
+.report-tabs button.active { background: var(--d-brand); border-color: var(--d-brand); color: #fff; }
+
+@media (max-width: 1100px) { .report-cards { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 720px) {
+  .report-filter label { flex: 1 1 140px; }
+  .report-filter input { width: 100%; min-width: 0; font-size: 16px; }
+  .report-cards { gap: 10px; }
+  .report-card { padding: 14px; }
+  .report-card strong { font-size: 22px; }
+  .report-tabs button { flex: 1; }
+}

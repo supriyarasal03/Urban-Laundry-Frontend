@@ -23,3 +23,83 @@
 }
 .pay-hint { margin-top: 8px; font-size: 13px; color: #64748b; }
 .paid-row strong { color: #15803d; }
+
+/* ---------- Pagination ---------- */
+.panel.pager {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 14px 18px;
+}
+.pager-info, .pager-size { font-size: 14px; color: var(--d-muted); }
+.pager-size { display: flex; align-items: center; gap: 8px; }
+.pager-size select {
+  height: 36px; padding: 0 8px; font: inherit; color: var(--d-ink);
+  border: 1px solid #d5dde9; border-radius: 10px; background: #fff;
+}
+.pager-controls { display: flex; align-items: center; gap: 6px; }
+.pager-btn {
+  display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 8px;
+  font: inherit; font-size: 14px; font-weight: 600; color: #334155; cursor: pointer;
+  border: 1px solid #d5dde9; border-radius: 10px; background: #fff;
+}
+.pager-btn:disabled { opacity: .5; cursor: default; }
+.pager-btn.active { opacity: 1; background: var(--d-brand); border-color: var(--d-brand); color: #fff; }
+.pager-gap { color: var(--d-muted); }
+
+/* ---------- Delayed orders ---------- */
+.dash-layout .badge.badge-late { background: #fee2e2; color: #b91c1c; white-space: nowrap; }
+.dash-layout .table td:last-child .actions.delayed-actions {
+  display: grid; grid-template-columns: repeat(2, max-content);
+}
+.date-input {
+  width: 100%; height: 44px; padding: 0 14px; font: inherit; color: var(--d-ink);
+  border: 1px solid #d5dde9; border-radius: 12px; background: #fff;
+}
+.date-input:focus { outline: 2px solid var(--d-brand); outline-offset: 1px; }
+@media (max-width: 720px) {
+  .dash-layout .table td:last-child .actions.delayed-actions { grid-template-columns: 1fr 1fr; width: 100%; }
+  .date-input { font-size: 16px; }
+}
+
+/* ---------- Search bar ---------- */
+.orders-search {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; max-width: 520px; height: 48px;
+  margin-bottom: 18px; padding: 0 8px 0 16px;
+  background: #fff; border: 1.5px solid #d5dde9; border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
+  transition: border-color .15s, box-shadow .15s;
+}
+.orders-search:hover { border-color: #b8c4d6; }
+.orders-search:focus-within {
+  border-color: var(--d-brand);
+  box-shadow: 0 0 0 4px rgba(2, 132, 199, .14);
+}
+.orders-search .search-icon { flex-shrink: 0; color: var(--d-muted); transition: color .15s; }
+.orders-search:focus-within .search-icon { color: var(--d-brand); }
+.orders-search input {
+  flex: 1; min-width: 0; height: 100%;
+  border: none; outline: none; background: transparent;
+  font: inherit; font-size: 15px; color: var(--d-ink);
+  text-overflow: ellipsis;
+}
+.orders-search input::placeholder { color: #94a3b8; }
+.search-clear {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 32px; height: 32px; border: none; border-radius: 8px;
+  background: #f1f5f9; color: #475569; cursor: pointer;
+}
+.search-clear:hover { background: #e2e8f0; color: var(--d-ink); }
+.search-clear:focus-visible, .search-reset:focus-visible {
+  outline: 2px solid var(--d-brand); outline-offset: 2px;
+}
+
+/* "Show all orders" link in the empty table */
+.search-reset {
+  border: none; background: none; padding: 0; cursor: pointer;
+  font: inherit; font-weight: 700; color: var(--d-brand); text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .orders-search { max-width: none; }
+  .orders-search input { font-size: 16px; } /* stops iPhone from zooming in */
+}

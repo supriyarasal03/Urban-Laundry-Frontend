@@ -11,6 +11,7 @@ import NewOrder from "./pages/dashboard/NewOrder.jsx";
 import Profile from "./pages/dashboard/Profile.jsx";
 import { isLoggedIn } from "./auth.js";
 import Orders from "./pages/dashboard/Orders.jsx";
+import Reports from "./pages/dashboard/Reports.jsx";
 
 // Blocks the page if there is no token
 function ProtectedRoute({ children }) {
@@ -37,7 +38,10 @@ export default function App() {
         <Route path="items" element={<Items />} />
         <Route path="prices" element={<Prices />} />
         <Route path="new-order" element={<NewOrder />} />
-        <Route path="orders" element={<Orders />} />
+        {/* key: each tab starts with its own fresh search and page number */}
+        <Route path="orders" element={<Orders key="all" />} />
+        <Route path="delayed-orders" element={<Orders key="delayed" delayed />} />
+        <Route path="reports" element={<Reports />} />
         <Route path="profile" element={<Profile />} />
       </Route>
 

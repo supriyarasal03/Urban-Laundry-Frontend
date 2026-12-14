@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { ClipboardList, IndianRupee, LayoutDashboard, LogOut, Menu, Plus, Shirt, Sparkles, User, X } from "lucide-react";
+import { BarChart3, ClipboardList, Clock, IndianRupee, LayoutDashboard, LogOut, Menu, Plus, Shirt, Sparkles, User, X } from "lucide-react";
 import { endSession, getName } from "../auth.js";
 import useSessionKeepAlive from "../useSessionKeepAlive.js";
 import "./Dashboard.css";
@@ -12,6 +12,8 @@ const MENU = [
   { to: "/dashboard/prices", label: "Prices", icon: IndianRupee },
   { to: "/dashboard/new-order", label: "New Order", icon: Plus },
   { to: "/dashboard/orders", label: "Orders", icon: ClipboardList },
+  { to: "/dashboard/delayed-orders", label: "Delayed Orders", icon: Clock },
+  { to: "/dashboard/reports", label: "Reports", icon: BarChart3 },
   { to: "/dashboard/profile", label: "Profile", icon: User },
 ];
 

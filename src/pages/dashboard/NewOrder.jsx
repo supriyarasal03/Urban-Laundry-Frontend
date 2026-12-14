@@ -91,6 +91,7 @@ export default function NewOrder() {
   const setLine = (key, patch) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
+  // The price box is filled with the catalog price. Staff can type a different price in it.
   const pickItem = (key, itemId) => {
     const item = itemsById[itemId];
     const options = item ? pricesOf(item) : [];
@@ -114,11 +115,10 @@ export default function NewOrder() {
   const info = (line) => {
     const item = itemsById[line.itemId];
     const entry = item ? item.prices.find((p) => String(p.serviceId) === line.serviceId) : null;
-    const editable = !!item && (item.priceEditable || !!entry?.startingPrice);
     const qty = Number(line.quantity);
     const price = Number(line.price);
     const amount = qty > 0 && price > 0 ? qty * price : 0;
-    return { item, entry, editable, amount };
+    return { item, entry, amount };
   };
 
   const total = lines.reduce((sum, l) => sum + info(l).amount, 0);
@@ -205,7 +205,8 @@ export default function NewOrder() {
           itemId: Number(l.itemId),
           serviceId: Number(l.serviceId),
           quantity: Number(l.quantity),
-          price: info(l).editable ? Number(l.price) : null,
+          // The price shown on the screen is the price that is billed
+          price: Number(l.price),
         })),
       };
       const { data } = await api.post("/api/admin/orders", payload);
@@ -315,7 +316,7 @@ export default function NewOrder() {
           )}
 
           {lines.map((l) => {
-            const { item, entry, editable, amount } = info(l);
+            const { item, entry, amount } = info(l);
             const serviceOptions = item ? pricesOf(item) : [];
 
             return (
@@ -345,7 +346,7 @@ export default function NewOrder() {
                     {serviceOptions.map((p) => (
                       <option key={p.serviceId} value={p.serviceId}>
                         {p.serviceName}
-                        {p.price != null ? ` - ${p.startingPrice ? "from " : ""}₹${money(p.price)}` : ""}
+                        {p.price != null ? ` - ₹${money(p.price)}` : ""}
                       </option>
                     ))}
                   </select>
@@ -363,13 +364,10 @@ export default function NewOrder() {
 
                 <div className="field">
                   <label>Price</label>
-                  {editable ? (
-                    <input type="text" inputMode="decimal" value={l.price}
-                           placeholder="enter price"
-                           onChange={(e) => setPrice(l.key, e.target.value)} />
-                  ) : (
-                    <div className="price-static">{entry && l.price ? `₹${money(l.price)}` : "-"}</div>
-                  )}
+                  <input type="text" inputMode="decimal" value={l.price}
+                         disabled={!entry}
+                         placeholder={entry ? "enter price" : "-"}
+                         onChange={(e) => setPrice(l.key, e.target.value)} />
                 </div>
 
                 <div className="order-amount">₹{money(amount)}</div>

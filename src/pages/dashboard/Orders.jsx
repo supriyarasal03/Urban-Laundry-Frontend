@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  Banknote, Check, ChevronLeft, ChevronRight, MessageCircle, Search, Smartphone, Trash2, X,
+  Banknote, CalendarClock, Check, ChevronLeft, ChevronRight, MessageCircle, Search, Smartphone, Trash2, X,
 } from "lucide-react";
 import api from "../../api.js";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
@@ -30,6 +30,17 @@ const formatDate = (value) =>
 // 2026-12-13 -> 13-12-2026
 const formatExpected = (iso) => iso.split("-").reverse().join("-");
 
+// Today as yyyy-mm-dd in the local time of this computer
+const todayIso = () => new Date().toLocaleDateString("en-CA");
+
+const daysLate = (iso) => Math.round((new Date(todayIso()) - new Date(iso)) / 86400000);
+
+const maxDateIso = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 365);
+  return d.toLocaleDateString("en-CA");
+};
+
 // Page buttons: first, last and the pages around the current one, with "..." in the gaps
 function pageList(current, total) {
   const wanted = new Set([0, total - 1, current - 1, current, current + 1]);
@@ -42,7 +53,8 @@ function pageList(current, total) {
   return out;
 }
 
-export default function Orders() {
+// delayed = true shows the "Delayed Orders" tab: same screen, only late orders
+export default function Orders({ delayed = false }) {
   const [orders, setOrders] = useState([]);
   const [page, setPage] = useState(0); // starts from 0
   const [size, setSize] = useState(10);
@@ -55,6 +67,9 @@ export default function Orders() {
   const [busy, setBusy] = useState(false);
 
   const [toDelete, setToDelete] = useState(null); // order waiting for delete confirmation
+  const [dateOrder, setDateOrder] = useState(null); // order shown in the change date dialog
+  const [newDate, setNewDate] = useState("");
+  const [dateSaved, setDateSaved] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);  // change it to load the list again
 
   const [search, setSearch] = useState(""); // what the user is typing
@@ -76,7 +91,7 @@ export default function Orders() {
     const params = { page, size };
     if (query) params.q = query;
 
-    api.get("/api/admin/orders", { params })
+    api.get(delayed ? "/api/admin/orders/delayed" : "/api/admin/orders", { params })
       .then(({ data }) => {
         if (cancelled) return;
         // The page no longer exists (for example after a size change): go to the last one
@@ -96,7 +111,7 @@ export default function Orders() {
       });
 
     return () => { cancelled = true; };
-  }, [page, size, query, reloadKey]);
+  }, [delayed, page, size, query, reloadKey]);
 
   const goTo = (n) => {
     setPage(n);
@@ -131,6 +146,38 @@ export default function Orders() {
     setSelected(null);
     setPayMode("");
     setNotice(null);
+    // A delivered order is no longer delayed
+    if (delayed) setReloadKey((k) => k + 1);
+  };
+
+  const openDateDialog = (order) => {
+    setDateOrder(order);
+    setNewDate("");
+    setDateSaved(false);
+    setNotice(null);
+  };
+
+  const closeDateDialog = () => {
+    setDateOrder(null);
+    setNotice(null);
+    if (dateSaved) setReloadKey((k) => k + 1);
+  };
+
+  const saveDate = async () => {
+    if (!newDate) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const { data } = await api.patch(`/api/admin/orders/${dateOrder.id}/expected-date`, {
+        expectedDate: newDate,
+      });
+      setDateOrder(data);
+      setDateSaved(true);
+    } catch (err) {
+      setNotice({ type: "error", text: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const markDelivered = async () => {
@@ -172,15 +219,17 @@ export default function Orders() {
   return (
     <>
       <div className="page-head">
-        <h1>Orders</h1>
+        <h1>{delayed ? "Delayed Orders" : "Orders"}</h1>
         <p className="muted">
           {query
             ? `${totalElements} ${totalElements === 1 ? "order" : "orders"} found for “${query}”.`
-            : `All your orders, newest first${totalElements > 0 ? ` (${totalElements} in total)` : ""}.`}
+            : delayed
+              ? `Expected date is over, not delivered yet${totalElements > 0 ? ` (${totalElements} in total)` : ""}.`
+              : `All your orders, newest first${totalElements > 0 ? ` (${totalElements} in total)` : ""}.`}
         </p>
       </div>
 
-      {!selected && <Notice notice={notice} onClose={() => setNotice(null)} />}
+      {!selected && !dateOrder && <Notice notice={notice} onClose={() => setNotice(null)} />}
 
       <form className="orders-search" onSubmit={searchNow} role="search">
         <Search size={18} className="search-icon" aria-hidden="true" />
@@ -190,7 +239,7 @@ export default function Orders() {
           value={search}
           maxLength={100}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name, mobile number or order number"
+          placeholder="Search name, mobile or order number"
           aria-label="Search orders"
         />
         {search && (
@@ -215,12 +264,14 @@ export default function Orders() {
             {!loading && orders.length === 0 && (
               <tr>
                 <td colSpan="7" className="empty">
-                  {query ? `No orders found for “${query}”.` : "No orders yet."}
+                  {query
+                    ? `No orders found for “${query}”.`
+                    : delayed ? "No delayed orders. Everything is on time." : "No orders yet."}
                   {query && (
                     <>
                       {" "}
                       <button type="button" className="search-reset" onClick={clearSearch}>
-                        Show all orders
+                        {delayed ? "Show all delayed orders" : "Show all orders"}
                       </button>
                     </>
                   )}
@@ -244,9 +295,15 @@ export default function Orders() {
                 </td>
                 <td data-label="Total">₹{money(o.totalAmount)}</td>
                 <td data-label="Status">
-                  <span className={`badge ${isDelivered(o) ? "badge-on" : "badge-info"}`}>
-                    {isDelivered(o) ? "Delivered" : "Received"}
-                  </span>
+                  {delayed && !isDelivered(o) ? (
+                    <span className="badge badge-late">
+                      {daysLate(o.expectedDate)} {daysLate(o.expectedDate) === 1 ? "day" : "days"} late
+                    </span>
+                  ) : (
+                    <span className={`badge ${isDelivered(o) ? "badge-on" : "badge-info"}`}>
+                      {isDelivered(o) ? "Delivered" : "Received"}
+                    </span>
+                  )}
                   {isDelivered(o) && o.paymentMode && (
                     <span className="item-meta">Paid by {paymentLabel(o.paymentMode)}</span>
                   )}
@@ -268,14 +325,14 @@ export default function Orders() {
                   )}
                 </td>
                 <td data-label="Actions">
-                  <div className="actions">
+                  <div className={`actions ${delayed ? "delayed-actions" : ""}`}>
                     {isDelivered(o) ? (
                       <button type="button" className="btn btn-whatsapp btn-sm" disabled
                               title="Order is already delivered">
                         <MessageCircle size={14} /> Send
                       </button>
                     ) : (
-                      <a className="btn btn-whatsapp btn-sm" href={o.whatsappUrl} target="_blank" rel="noreferrer">
+                      <a className="btn btn-whatsapp btn-sm" href={delayed ? o.delayUrl : o.whatsappUrl} target="_blank" rel="noreferrer">
                         <MessageCircle size={14} /> Send
                       </a>
                     )}
@@ -284,6 +341,13 @@ export default function Orders() {
                             onClick={() => openDialog(o)}>
                       <Check size={14} /> {isDelivered(o) ? "Delivery bill" : "Delivered"}
                     </button>
+
+                    {delayed && !isDelivered(o) && (
+                      <button type="button" className="btn btn-ghost btn-sm"
+                              onClick={() => openDateDialog(o)}>
+                        <CalendarClock size={14} /> Change date
+                      </button>
+                    )}
 
                     <button type="button" className="btn btn-danger btn-sm"
                             onClick={() => setToDelete(o)}>
@@ -433,6 +497,60 @@ export default function Orders() {
                         : "Mark as delivered"}
                   </button>
                   <button type="button" className="btn btn-ghost" onClick={closeDialog}>Cancel</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {dateOrder && (
+        <div className="modal-backdrop" onClick={closeDateDialog}>
+          <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <div>
+                {dateSaved ? (
+                  <h2 className="delivered-ok"><Check size={20} /> Delivery date changed</h2>
+                ) : (
+                  <h2>Change delivery date</h2>
+                )}
+                <p className="muted">{dateOrder.orderNo} - {dateOrder.customerName}</p>
+                <p className="muted">
+                  {dateSaved ? "New date" : "Expected date was"} {formatExpected(dateOrder.expectedDate)}
+                </p>
+              </div>
+              <button type="button" className="modal-close" onClick={closeDateDialog} aria-label="Close">
+                <X size={20} />
+              </button>
+            </div>
+
+            <Notice notice={notice} onClose={() => setNotice(null)} />
+
+            {dateSaved ? (
+              <>
+                <h2 style={{ marginTop: 18 }}>WhatsApp message</h2>
+                <pre className="wa-preview">{dateOrder.delayMessage}</pre>
+                <div className="actions">
+                  <a className="btn btn-whatsapp" href={dateOrder.delayUrl} target="_blank" rel="noreferrer">
+                    <MessageCircle size={18} /> Send on WhatsApp
+                  </a>
+                  <button type="button" className="btn btn-ghost" onClick={closeDateDialog}>Close</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="field">
+                  <label htmlFor="new-date">New delivery date</label>
+                  <input id="new-date" type="date" className="date-input" value={newDate}
+                         min={todayIso()} max={maxDateIso()}
+                         onChange={(e) => setNewDate(e.target.value)} />
+                </div>
+                <div className="actions" style={{ marginTop: 18 }}>
+                  <button type="button" className="btn btn-primary"
+                          disabled={busy || !newDate} onClick={saveDate}>
+                    {busy ? "Saving..." : "Save new date"}
+                  </button>
+                  <button type="button" className="btn btn-ghost" onClick={closeDateDialog}>Cancel</button>
                 </div>
               </>
             )}
