@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { MessageCircle, Plus, Trash2 } from "lucide-react";
 import api from "../../api.js";
 import Notice from "../../components/Notice.jsx";
+import { ImagePicker, releasePhotos } from "../../components/OrderImages.jsx";
 import { errorMessage, money } from "../../utils.js";
 import "./NewOrder.css";
 
@@ -34,6 +35,7 @@ export default function NewOrder() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [created, setCreated] = useState(null);
+  const [photos, setPhotos] = useState([]); // up to 3 photos of the clothes
 
   useEffect(() => {
     Promise.all([api.get("/api/admin/services"), api.get("/api/admin/items")])
@@ -210,7 +212,22 @@ export default function NewOrder() {
         })),
       };
       const { data } = await api.post("/api/admin/orders", payload);
-      setCreated(data);
+
+      // The order is saved first, then its photos are uploaded.
+      // If the upload fails the order is not lost, the staff is told about it.
+      let photoWarning = "";
+      if (photos.length > 0) {
+        try {
+          const body = new FormData();
+          photos.forEach((p) => body.append("files", p.file));
+          await api.post(`/api/admin/orders/${data.id}/images`, body, { timeout: 60000 });
+        } catch (err) {
+          photoWarning = `The order is saved, but the photos could not be saved: ${errorMessage(err)}`;
+        }
+      }
+      setCreated({ ...data, photoCount: photoWarning ? 0 : photos.length, photoWarning });
+      releasePhotos(photos);
+      setPhotos([]);
       setCustomer(EMPTY_CUSTOMER);
       setExpectedDate(daysFromToday(DEFAULT_DAYS));
       setLines([newLine()]);
@@ -237,7 +254,12 @@ export default function NewOrder() {
           <p className="muted">
             Total: ₹{money(created.totalAmount)}
             {created.expectedDate && ` · Expected delivery: ${showDate(created.expectedDate)}`}
+            {created.photoCount > 0 &&
+              ` · ${created.photoCount} ${created.photoCount === 1 ? "photo" : "photos"} saved`}
           </p>
+          {created.photoWarning && (
+            <Notice notice={{ type: "error", text: created.photoWarning }} onClose={() => {}} />
+          )}
 
           <h2 style={{ marginTop: 18 }}>WhatsApp message</h2>
           {/* The ``` marks only make the table fixed-width inside WhatsApp, so hide them here */}
@@ -390,6 +412,11 @@ export default function NewOrder() {
             <span>Total</span>
             <strong>₹{money(total)}</strong>
           </div>
+        </div>
+
+        <div className="panel">
+          <h2>Photos of the clothes</h2>
+          <ImagePicker photos={photos} onChange={setPhotos} disabled={busy} />
         </div>
 
         <button className="btn btn-primary" disabled={busy || loading || noItems}>

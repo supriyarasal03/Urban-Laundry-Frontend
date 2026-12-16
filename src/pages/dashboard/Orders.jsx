@@ -5,6 +5,7 @@ import {
 import api from "../../api.js";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import Notice from "../../components/Notice.jsx";
+import { OrderPhotos } from "../../components/OrderImages.jsx";
 import UpiQr from "../../components/UpiQr.jsx";
 import { errorMessage, money } from "../../utils.js";
 import "./Orders.css";
@@ -292,6 +293,7 @@ export default function Orders({ delayed = false }) {
                       {l.itemName} - {l.serviceName} x {Number(l.quantity)} {l.unitName}
                     </div>
                   ))}
+                  <OrderPhotos orderId={o.id} imageIds={o.imageIds || []} />
                 </td>
                 <td data-label="Total">₹{money(o.totalAmount)}</td>
                 <td data-label="Status">
@@ -438,6 +440,10 @@ export default function Orders({ delayed = false }) {
                 ))}
               </tbody>
             </table>
+
+            {!isDelivered(selected) && (
+              <OrderPhotos orderId={selected.id} imageIds={selected.imageIds || []} />
+            )}
 
             <div className="order-total">
               <span>Total amount</span>
