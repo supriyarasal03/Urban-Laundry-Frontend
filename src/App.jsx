@@ -14,6 +14,7 @@ import { isLoggedIn } from "./auth.js";
 import Orders from "./pages/dashboard/Orders.jsx";
 import Reports from "./pages/dashboard/Reports.jsx";
 import ReportCustomers from "./pages/dashboard/ReportCustomers.jsx";
+import Loss from "./pages/dashboard/Loss.jsx";
 
 // Blocks the page if there is no token
 function ProtectedRoute({ children }) {
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="dry-clean" element={<DryClean />} />
         <Route path="orders" element={<Orders key="all" />} />
         <Route path="delayed-orders" element={<Orders key="delayed" delayed />} />
+        <Route path="loss" element={<Loss />} />
         <Route path="reports" element={<Reports />} />
         <Route path="reports/customers" element={<ReportCustomers />} />
         <Route path="profile" element={<Profile />} />

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, Clock, IndianRupee, ClipboardList, Users } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Clock, IndianRupee, ClipboardList, TrendingDown, Users } from "lucide-react";
 import api from "../../api.js";
 import Notice from "../../components/Notice.jsx";
 import { errorMessage, money } from "../../utils.js";
@@ -185,6 +185,22 @@ const [range, setRange] = useState(() => {
           <strong>{data ? data.delayedCount : "-"}</strong>
           <small>Promised in these dates, late</small>
         </div>
+
+        {data ? (
+          <Link className="report-card report-card-link late"
+                to={`/dashboard/loss?from=${from}&to=${to}`}>
+            <span><TrendingDown size={16} /> Loss</span>
+            <strong>₹{money(data.lossAmount)}</strong>
+            <small>{data.lossCount} damaged {data.lossCount === 1 ? "item" : "items"}, paid to customers</small>
+            <em className="report-card-go">View records <ArrowRight size={14} /></em>
+          </Link>
+        ) : (
+          <div className="report-card late">
+            <span><TrendingDown size={16} /> Loss</span>
+            <strong>-</strong>
+            <small>Paid to customers for damaged items</small>
+          </div>
+        )}
       </div>
 
       <div className="report-tabs">

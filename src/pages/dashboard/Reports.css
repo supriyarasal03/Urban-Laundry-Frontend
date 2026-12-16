@@ -8,7 +8,7 @@
 .report-presets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 44px; }
 .report-problem { width: 100%; font-size: 14px; color: #b91c1c; }
 
-.report-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.report-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 20px; }
 .report-cards.is-loading { opacity: .55; }
 .report-card {
   display: grid; gap: 6px; padding: 20px; background: #fff;
