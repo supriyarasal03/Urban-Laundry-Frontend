@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, MessageCircle, Plus, Search, X } from "lucide-react";
 import api from "../../api.js";
 import Notice from "../../components/Notice.jsx";
-import { errorMessage } from "../../utils.js";
+import { errorMessage, money } from "../../utils.js";
 import "./Orders.css"; // search box, pager and dialog styles
 import "./DryClean.css";
 
@@ -20,7 +20,7 @@ const formatDateTime = (value) =>
 // 2026-12-13 -> 13-12-2026
 const showDate = (iso) => (iso ? iso.split("-").reverse().join("-") : "-");
 
-const qtyText = (l) => `${Number(l.quantity)} ${l.unitName}`;
+const qtyText = (it) => `${Number(it.quantity)} ${it.unitName}`;
 
 // Page buttons: first, last and the pages around the current one, with "..." in the gaps
 function pageList(current, total) {
@@ -34,9 +34,36 @@ function pageList(current, total) {
   return out;
 }
 
+// One record = one order with all its dry clean items
+const recordKey = (r) => `${r.orderId}-${r.vendorId ?? "none"}`;
+
+// The items of a record, with the price of each
+function ItemList({ record }) {
+  const mixed = record.items.some((it) => it.serviceName !== record.items[0].serviceName);
+  return (
+    <>
+      <ul className="dc-items">
+        {record.items.map((it) => (
+          <li key={it.lineId}>
+            <span>
+              <strong>{it.itemName}{mixed ? ` - ${it.serviceName}` : ""}</strong>
+              <small>{qtyText(it)} × ₹{money(it.unitPrice)}</small>
+            </span>
+            <b>₹{money(it.lineTotal)}</b>
+          </li>
+        ))}
+      </ul>
+      <div className="dc-total">
+        <span>{record.itemCount} {record.itemCount === 1 ? "item" : "items"}</span>
+        <strong>₹{money(record.totalAmount)}</strong>
+      </div>
+    </>
+  );
+}
+
 export default function DryClean() {
   const [group, setGroup] = useState("NO_VENDOR");
-  const [lines, setLines] = useState([]);
+  const [records, setRecords] = useState([]);
   const [counts, setCounts] = useState({ noVendor: 0, withVendor: 0, received: 0 });
   const [page, setPage] = useState(0); // starts from 0
   const [size, setSize] = useState(10);
@@ -47,32 +74,31 @@ export default function DryClean() {
   const [search, setSearch] = useState(""); // what the user is typing
   const [query, setQuery] = useState("");   // the search that is sent to the server
 
-  const [selected, setSelected] = useState([]); // ids of the ticked lines
   const [vendors, setVendors] = useState([]);
-  const [vendorId, setVendorId] = useState("");
 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [reload, setReload] = useState(0);
 
-  const [vendorForm, setVendorForm] = useState(null);   // { name, mobile } while the dialog is open
+  const [vendorForm, setVendorForm] = useState(null);   // { record, name, address, mobile } while the form is open
   const [vendorError, setVendorError] = useState(null);
-  const [sent, setSent] = useState(null);                // message dialog after an action
+  const [receiving, setReceiving] = useState(null);     // record waiting for "items received" confirmation
+  const [sent, setSent] = useState(null);               // message dialog after an action
 
   const activeVendors = useMemo(() => vendors.filter((v) => v.active), [vendors]);
 
-  useEffect(() => {
+  const loadVendors = () =>
     api.get("/api/admin/vendors")
       .then(({ data }) => setVendors(data))
       .catch((err) => setNotice({ type: "error", text: errorMessage(err) }));
-  }, []);
+
+  useEffect(() => { loadVendors(); }, []);
 
   // Search automatically a moment after the user stops typing
   useEffect(() => {
     const timer = setTimeout(() => {
       setQuery(search.trim());
       setPage(0);
-      setSelected([]);
     }, 400);
     return () => clearTimeout(timer);
   }, [search]);
@@ -92,7 +118,7 @@ export default function DryClean() {
           setPage(data.totalPages - 1);
           return;
         }
-        setLines(data.content);
+        setRecords(data.content);
         setTotalPages(data.totalPages);
         setTotalElements(data.totalElements);
       })
@@ -118,64 +144,40 @@ export default function DryClean() {
     if (key === group) return;
     setGroup(key);
     setPage(0);
-    setSelected([]);
     setNotice(null);
   };
 
   const goTo = (n) => {
     setPage(n);
-    setSelected([]);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const changeSize = (value) => {
     setSize(Number(value));
     setPage(0);
-    setSelected([]);
   };
 
   const searchNow = (e) => {
     e.preventDefault();
     setQuery(search.trim());
     setPage(0);
-    setSelected([]);
   };
 
   const clearSearch = () => {
     setSearch("");
     setQuery("");
     setPage(0);
-    setSelected([]);
   };
 
-  // ---------- Selection ----------
+  // ---------- Actions on a record ----------
 
-  const toggleLine = (id) =>
-    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-
-  const allSelected = lines.length > 0 && lines.every((l) => selected.includes(l.lineId));
-  const toggleAll = () => setSelected(allSelected ? [] : lines.map((l) => l.lineId));
-
-  const selectedLines = lines.filter((l) => selected.includes(l.lineId));
-
-  // With a vendor: only the items of one vendor can be ticked together
-  const lockedVendor =
-    group === "WITH_VENDOR" && selectedLines.length > 0
-      ? { id: selectedLines[0].vendorId, name: selectedLines[0].vendorName }
-      : null;
-
-  const selectAllOfVendor = () =>
-    setSelected(lines.filter((l) => l.vendorId === lockedVendor.id).map((l) => l.lineId));
-
-  // ---------- Actions ----------
-
+  // Runs a request that returns a WhatsApp message, then shows the message
   const runAction = async (request, title) => {
     setBusy(true);
     setNotice(null);
     try {
       const { data } = await request();
       setSent({ title, ...data }); // vendorName, count, message, whatsappUrl
-      setSelected([]);
       setReload((n) => n + 1);
     } catch (err) {
       setNotice({ type: "error", text: errorMessage(err) });
@@ -184,24 +186,37 @@ export default function DryClean() {
     }
   };
 
-  const assign = (title) =>
+  const messageAgain = (r) =>
     runAction(
-      () => api.post("/api/admin/dry-clean/assign", { lineIds: selected, vendorId: Number(vendorId) }),
-      title
+      () => api.post(`/api/admin/dry-clean/orders/${r.orderId}/vendors/${r.vendorId}/message`),
+      "Message for the vendor"
     );
 
-  const receive = () =>
-    runAction(() => api.post("/api/admin/dry-clean/receive", { lineIds: selected }), "Items received back");
-
-  const messageAgain = () =>
-    runAction(() => api.post("/api/admin/dry-clean/message", { lineIds: selected }), "Message for the vendor");
-
-  // ---------- Add vendor ----------
-
-  const openAddVendor = () => {
-    setVendorError(null);
-    setVendorForm({ name: "", mobile: "" });
+  const receiveNow = async () => {
+    const r = receiving;
+    await runAction(
+      () => api.post(`/api/admin/dry-clean/orders/${r.orderId}/vendors/${r.vendorId}/receive`),
+      "Items received back"
+    );
+    setReceiving(null);
   };
+
+  // ---------- Add vendor (form on a record) ----------
+
+  const openAddVendor = (record) => {
+    setVendorError(null);
+    setNotice(null);
+    setVendorForm({ record, name: "", address: "", mobile: "" });
+  };
+
+  // Typing the name of a saved vendor fills its address and mobile number
+  const setVendorName = (value) =>
+    setVendorForm((f) => {
+      const saved = activeVendors.find((v) => v.name.toLowerCase() === value.trim().toLowerCase());
+      return saved
+        ? { ...f, name: value, address: saved.address || "", mobile: saved.mobile }
+        : { ...f, name: value };
+    });
 
   const setVendorMobile = (value) => {
     let digits = value.replace(/\D/g, "");
@@ -220,14 +235,15 @@ export default function DryClean() {
     setBusy(true);
     setVendorError(null);
     try {
-      const { data } = await api.post("/api/admin/vendors", {
+      const { data } = await api.post(`/api/admin/dry-clean/orders/${vendorForm.record.orderId}/send`, {
         name: vendorForm.name.trim(),
+        address: vendorForm.address.trim(),
         mobile: vendorForm.mobile,
       });
-      setVendors((list) => [...list, data].sort((a, b) => a.name.localeCompare(b.name)));
-      setVendorId(String(data.id));
       setVendorForm(null);
-      setNotice({ type: "success", text: `Vendor "${data.name}" added` });
+      setSent({ title: "Items sent to vendor", ...data });
+      setReload((n) => n + 1);
+      loadVendors(); // a new vendor may have been saved
     } catch (err) {
       setVendorError({ type: "error", text: errorMessage(err) });
     } finally {
@@ -237,45 +253,33 @@ export default function DryClean() {
 
   // ---------- Page ----------
 
-  const hasSelect = group !== "RECEIVED";
   const hasVendorColumn = group !== "NO_VENDOR";
-  const colCount = 4 + (hasSelect ? 1 : 0) + (hasVendorColumn ? 1 : 0);
+  const colCount = 5 + (hasVendorColumn ? 1 : 0);
 
   const from = totalElements === 0 ? 0 : page * size + 1;
   const to = Math.min((page + 1) * size, totalElements);
 
-  const vendorSelect = (
-    <select value={vendorId} onChange={(e) => setVendorId(e.target.value)} aria-label="Vendor">
-      <option value="">Select vendor</option>
-      {activeVendors.map((v) => (
-        <option key={v.id} value={v.id}>{v.name} (+91 {v.mobile})</option>
-      ))}
-    </select>
-  );
-
   const emptyText = query
-    ? `No items found for “${query}”.`
+    ? `No records found for “${query}”.`
     : group === "NO_VENDOR"
       ? "No dry clean items are waiting. Make sure your Dry Clean service is marked Outsourced on the Services page."
       : group === "WITH_VENDOR"
         ? "No items are with a vendor right now."
         : "No items have come back from a vendor yet.";
 
+  const dialogOpen = !!vendorForm || !!receiving || !!sent;
+
   return (
     <>
-      <div className="dc-top">
-        <div className="page-head">
-          <h1>Dry Clean</h1>
-          <p className="muted">
-            Items that go to a vendor, from orders that are not delivered yet.
-          </p>
-        </div>
-        <button type="button" className="btn btn-ghost" onClick={openAddVendor}>
-          <Plus size={16} /> Add vendor
-        </button>
+      <div className="page-head">
+        <h1>Dry Clean</h1>
+        <p className="muted">
+          Dry clean items of each order, from orders that are not delivered yet. Give the items of
+          an order to a vendor, and mark them received when the vendor brings them back.
+        </p>
       </div>
 
-      {!vendorForm && !sent && <Notice notice={notice} onClose={() => setNotice(null)} />}
+      {!dialogOpen && <Notice notice={notice} onClose={() => setNotice(null)} />}
 
       <div className="dc-tabs" role="tablist">
         {GROUPS.map((g) => (
@@ -297,7 +301,7 @@ export default function DryClean() {
           maxLength={100}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by order no, name, mobile or item"
-          aria-label="Search dry clean items"
+          aria-label="Search dry clean records"
         />
         {search && (
           <button type="button" className="search-clear" onClick={clearSearch} aria-label="Clear search">
@@ -306,108 +310,82 @@ export default function DryClean() {
         )}
       </form>
 
-      {group === "NO_VENDOR" && selected.length > 0 && (
-        <div className="dc-toolbar">
-          <span className="dc-selected-text">{selected.length} selected</span>
-          {vendorSelect}
-          <button type="button" className="btn btn-primary"
-                  disabled={busy || !vendorId} onClick={() => assign("Items sent to vendor")}>
-            {busy ? "Saving..." : "Send to vendor"}
-          </button>
-        </div>
-      )}
-
-      {group === "WITH_VENDOR" && selected.length > 0 && lockedVendor && (
-        <div className="dc-toolbar">
-          <span className="dc-selected-text">
-            {selected.length} selected · {lockedVendor.name}
-          </span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={selectAllOfVendor}>
-            Select all of {lockedVendor.name}
-          </button>
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={receive}>
-            <Check size={16} /> Mark received
-          </button>
-          <button type="button" className="btn btn-whatsapp" disabled={busy} onClick={messageAgain}>
-            <MessageCircle size={16} /> Message vendor
-          </button>
-          <span className="dc-change">
-            {vendorSelect}
-            <button type="button" className="btn btn-ghost" disabled={busy || !vendorId}
-                    onClick={() => assign("Vendor changed")}>
-              Change vendor
-            </button>
-          </span>
-        </div>
-      )}
-
       <div className="panel table-wrap cards-panel">
         <table className={`table table-cards ${loading ? "is-loading" : ""}`}>
           <thead>
             <tr>
-              {hasSelect && (
-                <th style={{ width: 44 }}>
-                  {group === "NO_VENDOR" && (
-                    <input type="checkbox" className="dc-check" checked={allSelected}
-                           aria-label="Select all items on this page" onChange={toggleAll} />
-                  )}
-                </th>
-              )}
-              <th>Order</th><th>Customer</th><th>Item</th><th>Dates</th>
+              <th>Order</th><th>Customer</th><th>Items</th><th>Dates</th>
               {hasVendorColumn && <th>Vendor</th>}
+              <th>Action</th>
             </tr>
           </thead>
           <tbody>
-            {loading && lines.length === 0 && (
+            {loading && records.length === 0 && (
               <tr><td colSpan={colCount} className="empty">Loading...</td></tr>
             )}
-            {!loading && lines.length === 0 && (
+            {!loading && records.length === 0 && (
               <tr><td colSpan={colCount} className="empty">{emptyText}</td></tr>
             )}
 
-            {lines.map((l) => {
-              const ticked = selected.includes(l.lineId);
-              const blocked = !ticked && lockedVendor && l.vendorId !== lockedVendor.id;
+            {records.map((r) => (
+              <tr key={recordKey(r)}>
+                <td className="item-name" data-label="Order">{r.orderNo}</td>
 
-              return (
-                <tr key={l.lineId} className={ticked ? "dc-selected" : ""}>
-                  {hasSelect && (
-                    <td data-label="Select">
-                      <input type="checkbox" className="dc-check" checked={ticked} disabled={blocked}
-                             aria-label={`Select ${l.itemName} of order ${l.orderNo}`}
-                             title={blocked ? "Select items of one vendor at a time" : undefined}
-                             onChange={() => toggleLine(l.lineId)} />
-                    </td>
-                  )}
-                  <td className="item-name" data-label="Order">{l.orderNo}</td>
-                  <td data-label="Customer">
-                    {l.customerName}
-                    <span className="item-meta">+91 {l.mobile}</span>
+                <td data-label="Customer">
+                  {r.customerName}
+                  <span className="item-meta">+91 {r.mobile}</span>
+                </td>
+
+                <td data-label="Items"><ItemList record={r} /></td>
+
+                <td data-label="Dates" style={{ whiteSpace: "nowrap" }}>
+                  <span className="item-meta">Ordered</span>
+                  {showDate(r.orderDate?.slice(0, 10))}
+                  <span className="item-meta" style={{ marginTop: 6 }}>Expected</span>
+                  {showDate(r.expectedDate)}
+                </td>
+
+                {hasVendorColumn && (
+                  <td data-label="Vendor">
+                    <strong>{r.vendorName}</strong>
+                    <span className="item-meta">+91 {r.vendorMobile}</span>
+                    {r.vendorAddress && <span className="item-meta">{r.vendorAddress}</span>}
+                    {r.vendorAssignedAt && (
+                      <span className="item-meta">Given {formatDateTime(r.vendorAssignedAt)}</span>
+                    )}
+                    {r.vendorReceivedAt && (
+                      <span className="item-meta">Received {formatDateTime(r.vendorReceivedAt)}</span>
+                    )}
                   </td>
-                  <td data-label="Item">
-                    <strong>{l.itemName} - {l.serviceName}</strong>
-                    <span className="item-meta">{qtyText(l)}</span>
-                  </td>
-                  <td data-label="Dates" style={{ whiteSpace: "nowrap" }}>
-                    <span className="item-meta">Ordered</span>
-                    {showDate(l.orderDate?.slice(0, 10))}
-                    <span className="item-meta" style={{ marginTop: 6 }}>Expected</span>
-                    {showDate(l.expectedDate)}
-                  </td>
-                  {hasVendorColumn && (
-                    <td data-label="Vendor">
-                      {l.vendorName}
-                      {l.vendorAssignedAt && (
-                        <span className="item-meta">Given {formatDateTime(l.vendorAssignedAt)}</span>
-                      )}
-                      {l.vendorReceivedAt && (
-                        <span className="item-meta">Received {formatDateTime(l.vendorReceivedAt)}</span>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
+                )}
+
+                <td data-label="Actions">
+                  <div className="dc-actions">
+                    {group === "NO_VENDOR" && (
+                      <button type="button" className="btn btn-primary btn-sm" disabled={busy}
+                              onClick={() => openAddVendor(r)}>
+                        <Plus size={14} /> Add vendor
+                      </button>
+                    )}
+
+                    {group === "WITH_VENDOR" && (
+                      <>
+                        <button type="button" className="btn btn-primary btn-sm" disabled={busy}
+                                onClick={() => setReceiving(r)}>
+                          <Check size={14} /> Items received
+                        </button>
+                        <button type="button" className="btn btn-whatsapp btn-sm" disabled={busy}
+                                onClick={() => messageAgain(r)}>
+                          <MessageCircle size={14} /> Message vendor
+                        </button>
+                      </>
+                    )}
+
+                    {group === "RECEIVED" && <span className="badge badge-on">Received back</span>}
+                  </div>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -415,7 +393,7 @@ export default function DryClean() {
       {totalElements > 0 && (
         <div className="panel pager">
           <span className="pager-info">
-            Showing {from}-{to} of {totalElements} items
+            Showing {from}-{to} of {totalElements} {totalElements === 1 ? "record" : "records"}
           </span>
 
           <div className="pager-controls">
@@ -451,6 +429,7 @@ export default function DryClean() {
         </div>
       )}
 
+      {/* Add vendor */}
       {vendorForm && (
         <div className="modal-backdrop" onClick={() => { if (!busy) setVendorForm(null); }}>
           <form className="modal" role="dialog" aria-modal="true"
@@ -458,7 +437,10 @@ export default function DryClean() {
             <div className="modal-head">
               <div>
                 <h2>Add vendor</h2>
-                <p className="muted">The dry cleaner who takes your items. Messages go to this WhatsApp number.</p>
+                <p className="muted">
+                  {vendorForm.record.orderNo} · {vendorForm.record.itemCount}{" "}
+                  {vendorForm.record.itemCount === 1 ? "item" : "items"} · ₹{money(vendorForm.record.totalAmount)}
+                </p>
               </div>
               <button type="button" className="modal-close" aria-label="Close"
                       onClick={() => setVendorForm(null)}>
@@ -470,8 +452,19 @@ export default function DryClean() {
 
             <div className="field">
               <label htmlFor="v-name">Vendor name</label>
-              <input id="v-name" type="text" maxLength={100} autoFocus value={vendorForm.name}
-                     onChange={(e) => setVendorForm((f) => ({ ...f, name: e.target.value }))} />
+              <input id="v-name" type="text" maxLength={100} autoFocus autoComplete="off"
+                     list="vendor-list" value={vendorForm.name}
+                     onChange={(e) => setVendorName(e.target.value)} />
+              <datalist id="vendor-list">
+                {activeVendors.map((v) => <option key={v.id} value={v.name} />)}
+              </datalist>
+            </div>
+
+            <div className="field" style={{ marginTop: 12 }}>
+              <label htmlFor="v-address">Address</label>
+              <input id="v-address" type="text" maxLength={255} value={vendorForm.address}
+                     placeholder="Shop address (optional)"
+                     onChange={(e) => setVendorForm((f) => ({ ...f, address: e.target.value }))} />
             </div>
 
             <div className="field" style={{ marginTop: 12 }}>
@@ -484,9 +477,13 @@ export default function DryClean() {
               </div>
             </div>
 
-            <div className="actions" style={{ marginTop: 18 }}>
+            <p className="muted" style={{ marginTop: 12 }}>
+              The items and their prices are sent to this WhatsApp number.
+            </p>
+
+            <div className="actions" style={{ marginTop: 16 }}>
               <button className="btn btn-primary" disabled={busy}>
-                {busy ? "Saving..." : "Save vendor"}
+                {busy ? "Saving..." : "Save and send items"}
               </button>
               <button type="button" className="btn btn-ghost" onClick={() => setVendorForm(null)}>Cancel</button>
             </div>
@@ -494,13 +491,48 @@ export default function DryClean() {
         </div>
       )}
 
+      {/* Items received: are you sure? */}
+      {receiving && (
+        <div className="modal-backdrop" onClick={() => { if (!busy) setReceiving(null); }}>
+          <div className="modal" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <div>
+                <h2>Did the vendor give the items back?</h2>
+                <p className="muted">{receiving.orderNo} · {receiving.vendorName}</p>
+              </div>
+              <button type="button" className="modal-close" aria-label="Close" disabled={busy}
+                      onClick={() => setReceiving(null)}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <ItemList record={receiving} />
+
+            <p className="muted" style={{ marginTop: 12 }}>
+              These items will move to "Received back", and a WhatsApp message to {receiving.vendorName} is prepared.
+            </p>
+
+            <div className="actions" style={{ marginTop: 16 }}>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={receiveNow}>
+                {busy ? "Saving..." : "Yes, items received"}
+              </button>
+              <button type="button" className="btn btn-ghost" autoFocus disabled={busy}
+                      onClick={() => setReceiving(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* WhatsApp message after an action */}
       {sent && (
         <div className="modal-backdrop" onClick={() => setSent(null)}>
           <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <div>
                 <h2 className="delivered-ok"><Check size={20} /> {sent.title}</h2>
-                <p className="muted">{sent.vendorName} · {sent.count} {sent.count === 1 ? "line" : "lines"}</p>
+                <p className="muted">{sent.vendorName} · {sent.count} {sent.count === 1 ? "item" : "items"}</p>
               </div>
               <button type="button" className="modal-close" aria-label="Close" onClick={() => setSent(null)}>
                 <X size={20} />

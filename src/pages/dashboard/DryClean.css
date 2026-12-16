@@ -1,7 +1,3 @@
-/* Title row with the Add vendor button */
-.dc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-.dc-top .page-head { margin-bottom: 16px; }
-
 /* The three groups */
 .dc-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .dc-tab {
@@ -18,28 +14,36 @@
 }
 .dc-tab.active .dc-count { background: rgba(255, 255, 255, .25); color: #fff; }
 
-/* Actions for the ticked items */
-.dc-toolbar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-  padding: 14px 16px; margin-bottom: 16px;
-  background: #f0f9ff; border: 1px solid #bfe3f8; border-radius: 14px;
+/* All the items of one record, each with its price */
+.dc-items { list-style: none; display: grid; margin: 0; padding: 0; min-width: 240px; }
+.dc-items li {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 14px;
+  padding: 7px 0; border-bottom: 1px dashed #e8edf4;
 }
-.dc-toolbar select {
-  height: 42px; padding: 0 12px; border: 1px solid #d5dde9; border-radius: 10px;
-  font: inherit; font-size: 14.5px; color: var(--d-ink); background: #fff; outline: none;
-}
-.dc-toolbar select:focus { border-color: var(--d-brand); box-shadow: 0 0 0 3px rgba(2, 132, 199, .15); }
-.dc-selected-text { font-weight: 700; color: #0369a1; }
-.dc-change { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.dc-items li:last-child { border-bottom: none; }
+.dc-items strong { font-weight: 600; }
+.dc-items small { display: block; font-size: 12.5px; color: var(--d-muted); }
+.dc-items b { font-weight: 600; white-space: nowrap; }
 
-.dc-check { width: 18px; height: 18px; accent-color: var(--d-brand); cursor: pointer; }
-.dc-check:disabled { cursor: not-allowed; opacity: .4; }
-.table tbody tr.dc-selected td { background: #f0f9ff; }
+.dc-total {
+  display: flex; justify-content: space-between; align-items: center; gap: 14px;
+  margin-top: 8px; padding: 8px 12px; border-radius: 10px;
+  background: #f0f9ff; color: #0369a1; font-size: 13px; font-weight: 600;
+}
+.dc-total strong { font-size: 15px; }
+
+/* Buttons on the right side of a record */
+.dc-actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 150px; }
+.dc-actions .btn { white-space: nowrap; }
 
 @media (max-width: 720px) {
-  .dc-top .btn { width: 100%; }
   .dc-tab { flex: 1 1 auto; justify-content: center; padding: 10px 12px; font-size: 13.5px; }
-  .dc-toolbar > *, .dc-change { flex: 1 1 100%; margin-left: 0; }
-  .dc-toolbar .btn, .dc-toolbar select { width: 100%; }
-  .table-cards tr.dc-selected { border-color: #7dd3fc; }
+
+  /* The items use the full width of the card, with the label above */
+  .table-cards td[data-label="Items"] { padding: 34px 0 12px; }
+  .table-cards td[data-label="Items"]::before { top: 12px; width: auto; }
+  .dc-items { min-width: 0; }
+
+  .dc-actions { flex-direction: row; flex-wrap: wrap; min-width: 0; }
+  .dc-actions .btn { flex: 1 1 auto; }
 }
