@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Clock, IndianRupee, ClipboardList, Users } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Clock, IndianRupee, ClipboardList, Users } from "lucide-react";
 import api from "../../api.js";
 import Notice from "../../components/Notice.jsx";
 import { errorMessage, money } from "../../utils.js";
 import "./Orders.css"; // pagination and "late" badge
 import "./Reports.css";
+import { Link, useSearchParams } from "react-router-dom";
+
 
 const PAGE_SIZE = 10;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // yyyy-mm-dd in the local time of this computer
 const iso = (date) => date.toLocaleDateString("en-CA");
@@ -40,7 +43,17 @@ const daysLate = (o) => {
 };
 
 export default function Reports() {
-  const [range, setRange] = useState(PRESETS[2].range);
+
+// Coming back from the customer list keeps the dates that were selected
+const [searchParams] = useSearchParams();
+const [range, setRange] = useState(() => {
+  const f = searchParams.get("from") || "";
+  const t = searchParams.get("to") || "";
+  return DATE.test(f) && DATE.test(t) ? { from: f, to: t } : PRESETS[2].range();
+});
+
+
+
   const [delayed, setDelayed] = useState(false); // which list tab is open
   const [page, setPage] = useState(0);
   const [summary, setSummary] = useState(null);
@@ -147,11 +160,26 @@ export default function Reports() {
             {data ? `Cash ₹${money(data.cashReceived)}, UPI ₹${money(data.upiReceived)}` : "Paid at delivery"}
           </small>
         </div>
-        <div className="report-card">
-          <span><Users size={16} /> Customers</span>
-          <strong>{data ? data.customerCount : "-"}</strong>
-          <small>Different mobile numbers</small>
-        </div>
+
+
+{data ? (
+  <Link className="report-card report-card-link"
+        to={`/dashboard/reports/customers?from=${from}&to=${to}`}>
+    <span><Users size={16} /> Customers</span>
+    <strong>{data.customerCount}</strong>
+    <small>Different mobile numbers</small>
+    <em className="report-card-go">View list <ArrowRight size={14} /></em>
+  </Link>
+) : (
+  <div className="report-card">
+    <span><Users size={16} /> Customers</span>
+    <strong>-</strong>
+    <small>Different mobile numbers</small>
+  </div>
+)}
+
+
+
         <div className="report-card late">
           <span><Clock size={16} /> Delayed orders</span>
           <strong>{data ? data.delayedCount : "-"}</strong>

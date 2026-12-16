@@ -12,6 +12,7 @@ import Profile from "./pages/dashboard/Profile.jsx";
 import { isLoggedIn } from "./auth.js";
 import Orders from "./pages/dashboard/Orders.jsx";
 import Reports from "./pages/dashboard/Reports.jsx";
+import ReportCustomers from "./pages/dashboard/ReportCustomers.jsx";
 
 // Blocks the page if there is no token
 function ProtectedRoute({ children }) {
@@ -42,6 +43,7 @@ export default function App() {
         <Route path="orders" element={<Orders key="all" />} />
         <Route path="delayed-orders" element={<Orders key="delayed" delayed />} />
         <Route path="reports" element={<Reports />} />
+        <Route path="reports/customers" element={<ReportCustomers />} />
         <Route path="profile" element={<Profile />} />
       </Route>
 

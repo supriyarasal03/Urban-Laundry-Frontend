@@ -35,3 +35,31 @@
   .report-card strong { font-size: 22px; }
   .report-tabs button { flex: 1; }
 }
+
+
+
+
+
+
+/* Customers card is a link to the customer list */
+a.report-card {
+  color: inherit; text-decoration: none;
+  transition: transform .15s, box-shadow .15s, border-color .15s;
+}
+a.report-card:hover {
+  transform: translateY(-2px); border-color: #bae0f7;
+  box-shadow: 0 10px 24px rgba(2, 132, 199, .14);
+}
+a.report-card:focus-visible { outline: 2px solid var(--d-brand); outline-offset: 2px; }
+.report-card-go {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 2px;
+  font-style: normal; font-size: 13px; font-weight: 700; color: var(--d-brand-dark);
+}
+
+/* Customer list page */
+.rc-back {
+  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 12px;
+  font-size: 14px; font-weight: 600; color: var(--d-brand-dark); text-decoration: none;
+}
+.rc-back:hover { text-decoration: underline; }
+.rc-address { max-width: 480px; overflow-wrap: anywhere; }
