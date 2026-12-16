@@ -9,6 +9,7 @@ export default function Services() {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
+  const [outsourced, setOutsourced] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [editName, setEditName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,14 +48,28 @@ export default function Services() {
   const add = async (e) => {
     e.preventDefault();
     if (!name.trim()) return;
-    const ok = await run(() => api.post("/api/admin/services", { name }), "Service added");
-    if (ok) setName("");
+    const ok = await run(() => api.post("/api/admin/services", { name, outsourced }), "Service added");
+    if (ok) {
+      setName("");
+      setOutsourced(false);
+    }
   };
 
-  const saveEdit = async (id) => {
-    const ok = await run(() => api.put(`/api/admin/services/${id}`, { name: editName }), "Service updated");
+  const saveEdit = async (s) => {
+    const ok = await run(
+      () => api.put(`/api/admin/services/${s.id}`, { name: editName, outsourced: s.outsourced }),
+      "Service updated"
+    );
     if (ok) setEditingId(null);
   };
+
+  const toggleOutsourced = (s) =>
+    run(
+      () => api.put(`/api/admin/services/${s.id}`, { name: s.name, outsourced: !s.outsourced }),
+      s.outsourced
+        ? `"${s.name}" is now done in your shop`
+        : `"${s.name}" is now sent to a vendor. Its items appear in the Dry Clean page.`
+    );
 
   const toggle = (s) =>
     run(() => api.patch(`/api/admin/services/${s.id}/active`, { active: !s.active }),
@@ -86,6 +101,13 @@ export default function Services() {
             <input id="svc-name" type="text" value={name} maxLength={100}
                    onChange={(e) => setName(e.target.value)} placeholder="e.g. Dry Clean" />
           </div>
+
+          <label className="check">
+            <input type="checkbox" checked={outsourced}
+                   onChange={(e) => setOutsourced(e.target.checked)} />
+            Outsourced: sent to a vendor (shown in the Dry Clean page)
+          </label>
+
           <button className="btn btn-primary" disabled={busy || !name.trim()}>Add service</button>
         </div>
       </form>
@@ -93,12 +115,12 @@ export default function Services() {
       <div className="panel table-wrap cards-panel">
         <table className="table table-cards">
           <thead>
-            <tr><th>#</th><th>Name</th><th>Status</th><th>Actions</th></tr>
+            <tr><th>#</th><th>Name</th><th>Outsourced</th><th>Status</th><th>Actions</th></tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan="4" className="empty">Loading...</td></tr>}
+            {loading && <tr><td colSpan="5" className="empty">Loading...</td></tr>}
             {!loading && services.length === 0 && (
-              <tr><td colSpan="4" className="empty">No services yet. Add your first one above.</td></tr>
+              <tr><td colSpan="5" className="empty">No services yet. Add your first one above.</td></tr>
             )}
             {services.map((s, i) => (
               <tr key={s.id} className={s.active ? "" : "inactive"}>
@@ -112,6 +134,14 @@ export default function Services() {
                     s.name
                   )}
                 </td>
+                <td data-label="Outsourced">
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                    <input type="checkbox" checked={s.outsourced} disabled={busy}
+                           style={{ width: 18, height: 18, accentColor: "var(--d-brand)" }}
+                           onChange={() => toggleOutsourced(s)} />
+                    {s.outsourced ? "Yes, vendor" : "No"}
+                  </label>
+                </td>
                 <td data-label="Status">
                   <span className={`badge ${s.active ? "badge-on" : "badge-off"}`}>
                     {s.active ? "Active" : "Inactive"}
@@ -122,7 +152,7 @@ export default function Services() {
                     {editingId === s.id ? (
                       <>
                         <button className="btn btn-primary btn-sm" disabled={busy || !editName.trim()}
-                                onClick={() => saveEdit(s.id)}>Save</button>
+                                onClick={() => saveEdit(s)}>Save</button>
                         <button className="btn btn-ghost btn-sm" onClick={() => setEditingId(null)}>Cancel</button>
                       </>
                     ) : (

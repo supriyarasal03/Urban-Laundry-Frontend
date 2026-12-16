@@ -8,6 +8,7 @@ import Services from "./pages/dashboard/Services.jsx";
 import Items from "./pages/dashboard/Items.jsx";
 import Prices from "./pages/dashboard/Prices.jsx";
 import NewOrder from "./pages/dashboard/NewOrder.jsx";
+import DryClean from "./pages/dashboard/DryClean.jsx";
 import Profile from "./pages/dashboard/Profile.jsx";
 import { isLoggedIn } from "./auth.js";
 import Orders from "./pages/dashboard/Orders.jsx";
@@ -40,6 +41,8 @@ export default function App() {
         <Route path="prices" element={<Prices />} />
         <Route path="new-order" element={<NewOrder />} />
         {/* key: each tab starts with its own fresh search and page number */}
+                <Route path="orders" element={<Orders />} />
+        <Route path="dry-clean" element={<DryClean />} />
         <Route path="orders" element={<Orders key="all" />} />
         <Route path="delayed-orders" element={<Orders key="delayed" delayed />} />
         <Route path="reports" element={<Reports />} />
