@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { MessageCircle, Plus, Trash2 } from "lucide-react";
 import api from "../../api.js";
 import Notice from "../../components/Notice.jsx";
-import { ImagePicker, releasePhotos } from "../../components/OrderImages.jsx";
+import { ImagePicker} from "../../components/OrderImages.jsx";
 import { errorMessage, money } from "../../utils.js";
+import CameraCapture from "../../components/CameraCapture.jsx";
+import { releasePhotos } from "../../components/OrderImages.jsx";
 import "./NewOrder.css";
 
 let nextKey = 1;
@@ -416,7 +418,16 @@ export default function NewOrder() {
 
         <div className="panel">
           <h2>Photos of the clothes</h2>
-          <ImagePicker photos={photos} onChange={setPhotos} disabled={busy} />
+
+                   <CameraCapture
+            photos={photos}
+            onChange={setPhotos}
+            disabled={busy}
+            min={0}
+            deleteText="The photos are deleted when the order is delivered."
+          />
+
+
         </div>
 
         <button className="btn btn-primary" disabled={busy || loading || noItems}>

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, MessageCircle, Plus, Search, X } from "lucide-react";
 import api from "../../api.js";
 import Notice from "../../components/Notice.jsx";
+import CameraCapture from "../../components/CameraCapture.jsx";
+import { OrderPhotos, releasePhotos } from "../../components/OrderImages.jsx";
 import { errorMessage, money } from "../../utils.js";
 import "./Orders.css"; // search box, pager and dialog styles
 import "./DryClean.css";
@@ -80,7 +82,7 @@ export default function DryClean() {
   const [notice, setNotice] = useState(null);
   const [reload, setReload] = useState(0);
 
-  const [vendorForm, setVendorForm] = useState(null);   // { record, name, address, mobile } while the form is open
+  const [vendorForm, setVendorForm] = useState(null);   // { record, name, address, mobile, photos } while the form is open
   const [vendorError, setVendorError] = useState(null);
   const [receiving, setReceiving] = useState(null);     // record waiting for "items received" confirmation
   const [sent, setSent] = useState(null);               // message dialog after an action
@@ -192,6 +194,7 @@ export default function DryClean() {
       "Message for the vendor"
     );
 
+  // The photos of these items are deleted on the server when they are received
   const receiveNow = async () => {
     const r = receiving;
     await runAction(
@@ -206,7 +209,13 @@ export default function DryClean() {
   const openAddVendor = (record) => {
     setVendorError(null);
     setNotice(null);
-    setVendorForm({ record, name: "", address: "", mobile: "" });
+    setVendorForm({ record, name: "", address: "", mobile: "", photos: [] });
+  };
+
+  // Closes the form and frees the photos that were taken
+  const closeVendorForm = () => {
+    if (vendorForm) releasePhotos(vendorForm.photos);
+    setVendorForm(null);
   };
 
   // Typing the name of a saved vendor fills its address and mobile number
@@ -231,16 +240,34 @@ export default function DryClean() {
     if (!/^[6-9]\d{9}$/.test(vendorForm.mobile)) {
       return setVendorError({ type: "error", text: "Enter a valid 10-digit mobile number" });
     }
+    if (vendorForm.photos.length < 1) {
+      return setVendorError({ type: "error", text: "Take at least 1 photo of the items" });
+    }
 
     setBusy(true);
     setVendorError(null);
     try {
-      const { data } = await api.post(`/api/admin/dry-clean/orders/${vendorForm.record.orderId}/send`, {
-        name: vendorForm.name.trim(),
-        address: vendorForm.address.trim(),
-        mobile: vendorForm.mobile,
-      });
-      setVendorForm(null);
+      // multipart: "request" is the vendor (JSON), "files" are the 1 to 3 photos
+      const body = new FormData();
+      body.append(
+        "request",
+        new Blob(
+          [JSON.stringify({
+            name: vendorForm.name.trim(),
+            address: vendorForm.address.trim(),
+            mobile: vendorForm.mobile,
+          })],
+          { type: "application/json" }
+        )
+      );
+      vendorForm.photos.forEach((p) => body.append("files", p.file));
+
+      const { data } = await api.post(
+        `/api/admin/dry-clean/orders/${vendorForm.record.orderId}/send`,
+        body,
+        { timeout: 60000 }
+      );
+      closeVendorForm();
       setSent({ title: "Items sent to vendor", ...data });
       setReload((n) => n + 1);
       loadVendors(); // a new vendor may have been saved
@@ -275,7 +302,7 @@ export default function DryClean() {
         <h1>Dry Clean</h1>
         <p className="muted">
           Dry clean items of each order, from orders that are not delivered yet. Give the items of
-          an order to a vendor, and mark them received when the vendor brings them back.
+          an order to a vendor (with photos), and mark them received when the vendor brings them back.
         </p>
       </div>
 
@@ -356,6 +383,15 @@ export default function DryClean() {
                     {r.vendorReceivedAt && (
                       <span className="item-meta">Received {formatDateTime(r.vendorReceivedAt)}</span>
                     )}
+
+                    {/* Photos taken when the items were given (deleted when received) */}
+                    {r.imageIds?.length > 0 && (
+                      <OrderPhotos
+                        orderId={r.orderId}
+                        imageIds={r.imageIds}
+                        basePath={`/api/admin/dry-clean/orders/${r.orderId}/vendors/${r.vendorId}/images`}
+                      />
+                    )}
                   </td>
                 )}
 
@@ -431,7 +467,7 @@ export default function DryClean() {
 
       {/* Add vendor */}
       {vendorForm && (
-        <div className="modal-backdrop" onClick={() => { if (!busy) setVendorForm(null); }}>
+        <div className="modal-backdrop" onClick={() => { if (!busy) closeVendorForm(); }}>
           <form className="modal" role="dialog" aria-modal="true"
                 onClick={(e) => e.stopPropagation()} onSubmit={saveVendor}>
             <div className="modal-head">
@@ -443,7 +479,7 @@ export default function DryClean() {
                 </p>
               </div>
               <button type="button" className="modal-close" aria-label="Close"
-                      onClick={() => setVendorForm(null)}>
+                      disabled={busy} onClick={closeVendorForm}>
                 <X size={20} />
               </button>
             </div>
@@ -477,6 +513,15 @@ export default function DryClean() {
               </div>
             </div>
 
+            <div className="field" style={{ marginTop: 12 }}>
+              <label>Photos of the items (live camera)</label>
+              <CameraCapture
+                photos={vendorForm.photos}
+                disabled={busy}
+                onChange={(photos) => setVendorForm((f) => ({ ...f, photos }))}
+              />
+            </div>
+
             <p className="muted" style={{ marginTop: 12 }}>
               The items and their prices are sent to this WhatsApp number.
             </p>
@@ -485,7 +530,9 @@ export default function DryClean() {
               <button className="btn btn-primary" disabled={busy}>
                 {busy ? "Saving..." : "Save and send items"}
               </button>
-              <button type="button" className="btn btn-ghost" onClick={() => setVendorForm(null)}>Cancel</button>
+              <button type="button" className="btn btn-ghost" disabled={busy} onClick={closeVendorForm}>
+                Cancel
+              </button>
             </div>
           </form>
         </div>
@@ -510,6 +557,7 @@ export default function DryClean() {
 
             <p className="muted" style={{ marginTop: 12 }}>
               These items will move to "Received back", and a WhatsApp message to {receiving.vendorName} is prepared.
+              The photos taken when the items were given will be deleted.
             </p>
 
             <div className="actions" style={{ marginTop: 16 }}>

@@ -8,7 +8,7 @@ export const MAX_PHOTOS = 3;
 let nextKey = 1;
 
 // Shrinks a phone photo (often 3-8 MB) to a JPEG of about 1600 px, so the upload is fast
-function compressImage(file) {
+export function compressImage(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -110,9 +110,12 @@ export function ImagePicker({ photos, onChange, disabled }) {
   );
 }
 
-// Orders page: small photos of an order, tap one to see it big.
+// Small photos in a row, tap one to see it big.
+// By default they are the photos of an order (Orders page). For other photos
+// (for example the Dry Clean vendor photos) pass basePath, the address without the photo id.
 // The photos need the login token, so they are loaded with the api and shown from memory.
-export function OrderPhotos({ orderId, imageIds }) {
+export function OrderPhotos({ orderId, imageIds, basePath }) {
+  const base = basePath || `/api/admin/orders/${orderId}/images`;
   const [urls, setUrls] = useState({});
   const [open, setOpen] = useState(null);
   const idsKey = imageIds.join(",");
@@ -123,7 +126,7 @@ export function OrderPhotos({ orderId, imageIds }) {
     setUrls({});
 
     imageIds.forEach((id) => {
-      api.get(`/api/admin/orders/${orderId}/images/${id}`, { responseType: "blob" })
+      api.get(`${base}/${id}`, { responseType: "blob" })
         .then(({ data }) => {
           const url = URL.createObjectURL(data);
           if (cancelled) {
@@ -140,7 +143,7 @@ export function OrderPhotos({ orderId, imageIds }) {
       cancelled = true;
       made.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [orderId, idsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [base, idsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!open) return;
