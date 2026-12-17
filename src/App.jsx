@@ -12,6 +12,7 @@ import DryClean from "./pages/dashboard/DryClean.jsx";
 import Profile from "./pages/dashboard/Profile.jsx";
 import { isLoggedIn } from "./auth.js";
 import Orders from "./pages/dashboard/Orders.jsx";
+import DeletedOrders from "./pages/dashboard/DeletedOrders.jsx";
 import Reports from "./pages/dashboard/Reports.jsx";
 import ReportCustomers from "./pages/dashboard/ReportCustomers.jsx";
 import Loss from "./pages/dashboard/Loss.jsx";
@@ -41,11 +42,11 @@ export default function App() {
         <Route path="items" element={<Items />} />
         <Route path="prices" element={<Prices />} />
         <Route path="new-order" element={<NewOrder />} />
-        {/* key: each tab starts with its own fresh search and page number */}
-                <Route path="orders" element={<Orders />} />
         <Route path="dry-clean" element={<DryClean />} />
+        {/* key: each tab starts with its own fresh search and page number */}
         <Route path="orders" element={<Orders key="all" />} />
         <Route path="delayed-orders" element={<Orders key="delayed" delayed />} />
+        <Route path="deleted-orders" element={<DeletedOrders />} />
         <Route path="loss" element={<Loss />} />
         <Route path="reports" element={<Reports />} />
         <Route path="reports/customers" element={<ReportCustomers />} />

@@ -204,7 +204,10 @@ export default function Orders({ delayed = false }) {
     setNotice(null);
     try {
       await api.delete(`/api/admin/orders/${target.id}`);
-      setNotice({ type: "success", text: `Order ${target.orderNo} deleted` });
+
+          setNotice({ type: "success", text: `Order ${target.orderNo} moved to Deleted Orders` });
+
+
       setReloadKey((k) => k + 1);
     } catch (err) {
       setNotice({ type: "error", text: errorMessage(err) });
@@ -564,7 +567,7 @@ export default function Orders({ delayed = false }) {
         </div>
       )}
 
-      {toDelete && (
+            {toDelete && (
         <ConfirmDialog
           title="Delete this order?"
           confirmLabel="Delete order"
@@ -575,16 +578,22 @@ export default function Orders({ delayed = false }) {
           <p>
             <strong>{toDelete.orderNo}</strong> - {toDelete.customerName} (₹{money(toDelete.totalAmount)})
           </p>
-          <p>The order and its bill will be removed permanently. This cannot be undone.</p>
+          <p>
+            The order will move to <strong>Deleted Orders</strong>. You can restore it from there
+            or delete it permanently.
+          </p>
           {isDelivered(toDelete) && (
             <p className="confirm-warn">
               This order is already delivered
               {toDelete.paymentMode ? ` and paid by ${paymentLabel(toDelete.paymentMode)}` : ""}.
-              Deleting it also removes it from your records.
+              It will not be counted in your reports while it is deleted.
             </p>
           )}
         </ConfirmDialog>
       )}
+
+
+
     </>
   );
 }
